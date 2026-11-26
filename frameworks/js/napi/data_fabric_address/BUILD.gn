@@ -60,6 +60,7 @@ ohos_shared_library("datafabricaddress_napi") {
     "hilog:libhilog",
     "napi:ace_napi",
     "node:node_header_notice",
+    "samgr:samgr_proxy",
   ]
   external_deps += external_deps_ipc_single
   external_deps += external_deps_samgr_proxy

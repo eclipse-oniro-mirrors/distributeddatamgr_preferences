@@ -387,8 +387,10 @@ HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_011, Tes
 
 /**
  * @tc.name: NativeDataFabricAddressClientTest_012
- * @tc.desc: testcase of DataFabricAddressClient::Unsubscribe when proxy unsubscribe fails
+ * @tc.desc: testcase of DataFabricAddressClient::Unsubscribe hides an internal error and cancels the
+ *           subscription locally
  * @tc.type: FUNC
+ * @tc.author: agent
  */
 HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_012, TestSize.Level0)
 {
@@ -403,8 +405,8 @@ HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_012, Tes
     featureRemote_->sendRequestResult_ = -1;
     int32_t ret = client.Unsubscribe(params);
 
-    EXPECT_EQ(ret, INTERNAL_EXCEPTION);
-    EXPECT_EQ(client.clientCbMap_.size(), 1u);
+    EXPECT_EQ(ret, RUN_OK);
+    EXPECT_EQ(client.clientCbMap_.size(), 0u);
 }
 
 /**
@@ -511,8 +513,10 @@ HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_017, Tes
 
 /**
  * @tc.name: NativeDataFabricAddressClientTest_018
- * @tc.desc: testcase of ResetProxy success and subscribe SA status
+ * @tc.desc: testcase of ResetProxy registers the SA status listener, the add notification reconnects
+ *           and resubscribes
  * @tc.type: FUNC
+ * @tc.author: agent
  */
 HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_018, TestSize.Level0)
 {
@@ -529,13 +533,22 @@ HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_018, Tes
 
     EXPECT_TRUE(client.proxy_ == nullptr);
     EXPECT_TRUE(featureRemote_->removedDeathRecipient_);
-    EXPECT_TRUE(client.SAStatusCallback_ != nullptr);
+    ASSERT_TRUE(client.SAStatusCallback_ != nullptr);
+    EXPECT_EQ(featureRemote_->subscribeCount_, 1);
+
+    DataFabricAddressClient::SAStatusChange statusChange;
+    statusChange.OnAddSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID, "");
+
+    EXPECT_TRUE(client.proxy_ != nullptr);
+    EXPECT_EQ(featureRemote_->subscribeCount_, 2);
 }
 
 /**
  * @tc.name: NativeDataFabricAddressClientTest_019
- * @tc.desc: testcase of ServiceDeathRecipient::OnRemoteDied
+ * @tc.desc: testcase of ServiceDeathRecipient::OnRemoteDied registers the status listener and the add
+ *           notification resubscribes the cached subscription
  * @tc.type: FUNC
+ * @tc.author: agent
  */
 HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_019, TestSize.Level0)
 {
@@ -552,6 +565,14 @@ HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_019, Tes
 
     EXPECT_TRUE(client.proxy_ == nullptr);
     EXPECT_TRUE(featureRemote_->removedDeathRecipient_);
+    ASSERT_TRUE(client.SAStatusCallback_ != nullptr);
+    EXPECT_EQ(featureRemote_->subscribeCount_, 1);
+
+    DataFabricAddressClient::SAStatusChange statusChange;
+    statusChange.OnAddSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID, "");
+
+    EXPECT_TRUE(client.proxy_ != nullptr);
+    EXPECT_EQ(featureRemote_->subscribeCount_, 2);
 }
 
 /**
@@ -603,11 +624,16 @@ HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_022, Tes
     ASSERT_TRUE(client.proxy_ != nullptr);
 
     client.ResetProxy(wptr<IRemoteObject>(featureRemote_));
+    EXPECT_TRUE(client.proxy_ == nullptr);
     ASSERT_TRUE(client.SAStatusCallback_ != nullptr);
+    EXPECT_EQ(featureRemote_->subscribeCount_, 1);
 
     ON_CALL(*samgr_, UnSubscribeSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID, _)).WillByDefault(Return(0));
     DataFabricAddressClient::SAStatusChange statusChange;
     statusChange.OnAddSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID, "");
+
+    EXPECT_TRUE(client.proxy_ != nullptr);
+    EXPECT_EQ(featureRemote_->subscribeCount_, 2);
 }
 
 /**
@@ -719,6 +745,105 @@ HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_028, Tes
     int32_t ret = client.Subscribe(mismatched, listener_);
 
     EXPECT_EQ(ret, ABNORMAL_OPERATION_EXCEPTION);
+    EXPECT_EQ(client.clientCbMap_.size(), 1u);
+}
+
+/**
+ * @tc.name: NativeDataFabricAddressClientTest_029
+ * @tc.desc: testcase of the resubscription after the SA add notification when the service was down
+ *           when the death was detected
+ * @tc.type: FUNC
+ * @tc.author: agent
+ */
+HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_029, TestSize.Level0)
+{
+    sptr<MockRemoteObject> remote = new MockRemoteObject();
+    ExpectSuccessConnect(remote);
+    const DataFabricAddressParams params = CreateParams(BusinessScenario::SCENARIO_NAVIGATION_COMMUTE,
+        ActionType::SUBSCRIPTION, { CreateLocationInfo(LabelType::HOME, CoordinateSystemType::WGS84, 1.0, 2.0) });
+    auto& client = DataFabricAddressClient::GetInstance();
+    ASSERT_EQ(client.Subscribe(params, listener_), RUN_OK);
+    ASSERT_EQ(featureRemote_->subscribeCount_, 1);
+
+    // The service is down, wait for the add notification.
+    ON_CALL(*samgr_, CheckSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID))
+        .WillByDefault(Return(sptr<IRemoteObject>()));
+    ON_CALL(*samgr_, LoadSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID, An<int32_t>()))
+        .WillByDefault(Return(sptr<IRemoteObject>()));
+    client.ResetProxy(wptr<IRemoteObject>(featureRemote_));
+
+    EXPECT_TRUE(client.proxy_ == nullptr);
+    EXPECT_EQ(featureRemote_->subscribeCount_, 1);
+
+    // The add notification re-subscribes the cached subscription.
+    ON_CALL(*samgr_, CheckSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID)).WillByDefault(Return(remote));
+    featureRemote_->requestCode_ = 0;
+    DataFabricAddressClient::SAStatusChange statusChange;
+    statusChange.OnAddSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID, "");
+
+    EXPECT_TRUE(client.proxy_ != nullptr);
+    EXPECT_EQ(featureRemote_->subscribeCount_, 2);
+    EXPECT_EQ(featureRemote_->requestCode_,
+        static_cast<uint32_t>(IDataFabricAddressService::RemoteOperation::SUBSCRIBE));
+    EXPECT_EQ(client.clientCbMap_.size(), 1u);
+}
+
+/**
+ * @tc.name: NativeDataFabricAddressClientTest_032
+ * @tc.desc: testcase of an unsubscribe during the service outage not being resurrected by the recovery
+ * @tc.type: FUNC
+ * @tc.author: agent
+ */
+HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_032, TestSize.Level0)
+{
+    sptr<MockRemoteObject> remote = new MockRemoteObject();
+    ExpectSuccessConnect(remote);
+    const DataFabricAddressParams params = CreateParams(BusinessScenario::SCENARIO_NAVIGATION_COMMUTE,
+        ActionType::SUBSCRIPTION, { CreateLocationInfo(LabelType::HOME, CoordinateSystemType::WGS84, 1.0, 2.0) });
+    auto& client = DataFabricAddressClient::GetInstance();
+    ASSERT_EQ(client.Subscribe(params, listener_), RUN_OK);
+    ASSERT_EQ(featureRemote_->subscribeCount_, 1);
+
+    ON_CALL(*samgr_, CheckSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID))
+        .WillByDefault(Return(sptr<IRemoteObject>()));
+    ON_CALL(*samgr_, LoadSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID, An<int32_t>()))
+        .WillByDefault(Return(sptr<IRemoteObject>()));
+    client.ResetProxy(wptr<IRemoteObject>(featureRemote_));
+    ASSERT_EQ(client.clientCbMap_.size(), 1u);
+
+    // The service is unavailable, the cancel is local.
+    EXPECT_EQ(client.Unsubscribe(params), RUN_OK);
+    EXPECT_EQ(client.clientCbMap_.size(), 0u);
+
+    featureRemote_->requestCode_ = 0;
+    ON_CALL(*samgr_, CheckSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID)).WillByDefault(Return(remote));
+    DataFabricAddressClient::SAStatusChange statusChange;
+    statusChange.OnAddSystemAbility(DISTRIBUTED_KV_DATA_SERVICE_ABILITY_ID, "");
+
+    EXPECT_EQ(client.clientCbMap_.size(), 0u);
+    EXPECT_EQ(featureRemote_->subscribeCount_, 1);
+    EXPECT_EQ(featureRemote_->requestCode_, 0u);
+}
+
+/**
+ * @tc.name: NativeDataFabricAddressClientTest_033
+ * @tc.desc: testcase of an unsubscribe rejected by the service keeping the local subscription
+ * @tc.type: FUNC
+ * @tc.author: agent
+ */
+HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_033, TestSize.Level0)
+{
+    sptr<MockRemoteObject> remote = new MockRemoteObject();
+    ExpectSuccessConnect(remote);
+    const DataFabricAddressParams params = CreateParams(BusinessScenario::SCENARIO_NAVIGATION_COMMUTE,
+        ActionType::SUBSCRIPTION, { CreateLocationInfo(LabelType::HOME, CoordinateSystemType::WGS84, 1.0, 2.0) });
+    auto& client = DataFabricAddressClient::GetInstance();
+    ASSERT_EQ(client.Subscribe(params, listener_), RUN_OK);
+    featureRemote_->replyResult_ = UNSUBSCRIBE_EXCEPTION;
+
+    int32_t ret = client.Unsubscribe(params);
+
+    EXPECT_EQ(ret, UNSUBSCRIBE_EXCEPTION);
     EXPECT_EQ(client.clientCbMap_.size(), 1u);
 }
 } // namespace

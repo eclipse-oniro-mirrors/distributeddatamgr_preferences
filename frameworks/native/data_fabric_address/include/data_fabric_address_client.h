@@ -17,6 +17,7 @@
 #define DATA_FABRIC_ADDRESS_CLIENT_H
 
 #include <atomic>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -75,11 +76,18 @@ private:
         void OnRemoveSystemAbility(int32_t systemAbilityId, const std::string& deviceId) override;
     };
     bool Connect();
+    bool Connect(bool allowLoad);
     bool ConnectProxy();
+    bool ConnectProxy(bool allowLoad);
+    sptr<IRemoteObject> GetServiceRemote(bool allowLoad);
+    bool CreateProxy(const sptr<IRemoteObject>& remote);
     void ResetProxy(const wptr<IRemoteObject>& remote);
     bool HasActiveSubscription(const DataFabricAddressParams& inputParams) const;
     bool IsSameSubscriptionIgnoringCoords(const DataFabricAddressParams& candidate,
         const DataFabricAddressParams& storedSubscription) const;
+    // Re-subscribe the active subscriptions when the service restarts.
+    void ResubscribeAll();
+    void CleanupResubscribedSubscription(const DataFabricAddressParams& params);
 
     enum class ConnectState : int32_t {
         DISCONNECTED = 0,
