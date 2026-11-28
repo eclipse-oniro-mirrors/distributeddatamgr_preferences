@@ -283,9 +283,9 @@ int32_t DataFabricAddressClient::Unsubscribe(const DataFabricAddressParams& inpu
         return RUN_OK;
     }
     if (ret == INTERNAL_EXCEPTION) {
-        // Hide system errors, the local cancellation already took effect.
+        // The local cancellation already took effect, the error reports the incomplete service teardown.
         LOG_WARN("The service is unavailable, the unsubscribe is cancelled locally.");
-        return RUN_OK;
+        return ret;
     }
     // Keep the subscription on a caller error, restore it unless a newer one exists.
     if (localCallback != nullptr) {

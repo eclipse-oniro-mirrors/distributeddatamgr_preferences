@@ -68,7 +68,6 @@ taihe_shared_library("datafabricaddress_ani") {
   external_deps = [
     "c_utils:utils",
     "hilog:libhilog",
-    "samgr:samgr_proxy",
   ]
   sources += [
     "src/ani_constructor.cpp",
