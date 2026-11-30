@@ -16,6 +16,7 @@
 #ifndef DATA_FABRIC_ADDRESS_MOCK_H
 #define DATA_FABRIC_ADDRESS_MOCK_H
 
+#include <functional>
 #include <vector>
 
 #include "data_fabric_address_callback.h"
@@ -125,6 +126,9 @@ public:
     int SendRequest(uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) override
     {
         (void)option;
+        if (sendRequestHook_ != nullptr) {
+            sendRequestHook_(code);
+        }
         requestCode_ = code;
         data.ReadInterfaceToken();
         scenarioType_ = data.ReadInt32();
@@ -140,7 +144,10 @@ public:
             points_.push_back(locationInfo);
         }
         if (code == static_cast<uint32_t>(IDataFabricAddressService::RemoteOperation::SUBSCRIBE)) {
+            ++subscribeCount_;
             remoteObject_ = data.ReadRemoteObject();
+        } else if (code == static_cast<uint32_t>(IDataFabricAddressService::RemoteOperation::UNSUBSCRIBE)) {
+            ++unsubscribeCount_;
         }
         if (writeReplyResult_) {
             reply.WriteInt32(replyResult_);
@@ -169,6 +176,7 @@ public:
         return 0;
     }
 
+    std::function<void(uint32_t)> sendRequestHook_;
     int32_t sendRequestResult_ = 0;
     int32_t replyResult_ = 0;
     bool writeReplyResult_ = true;
@@ -177,6 +185,8 @@ public:
     bool addDeathRecipientResult_ = true;
     bool removedDeathRecipient_ = false;
     uint32_t requestCode_ = 0;
+    int32_t subscribeCount_ = 0;
+    int32_t unsubscribeCount_ = 0;
     int32_t scenarioType_ = 0;
     int32_t actionType_ = 0;
     int32_t pointsCount_ = 0;
