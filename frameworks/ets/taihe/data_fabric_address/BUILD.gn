@@ -24,6 +24,7 @@ taihe_generated_file_path = "$taihe_file_path/out/$subsystem_name/$part_name/dat
 ohos_taihe("run_taihe") {
   taihe_generated_file_path = "$taihe_generated_file_path"
   deps = [ ":datafabricaddress_copy_taihe" ]
+  use_ats = true
   outputs = [
     "$taihe_generated_file_path/src/ohos.data.dataFabricAddress.ani.cpp",
     "$taihe_generated_file_path/src/ohos.data.dataFabricAddress.abi.c",
@@ -85,7 +86,7 @@ taihe_shared_library("datafabricaddress_ani") {
 }
 generate_static_abc("datafabricaddress_abc") {
   base_url = "$taihe_generated_file_path"
-  files = [ "$taihe_generated_file_path/@ohos.data.dataFabricAddress.ets" ]
+  files = [ "$taihe_generated_file_path/@ohos.data.dataFabricAddress.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/datafabricaddress_abc.abc"
   dependencies = [ ":run_taihe" ]
@@ -99,7 +100,7 @@ ohos_prebuilt_etc("datafabricaddress_etc") {
 }
 generate_static_abc("datafabricaddress_test") {
   base_url = "${preferences_base_path}/frameworks/ets/taihe/data_fabric_address"
-  files = [ "$base_url/test/test_main.ets" ]
+  files = [ "$base_url/test/test_main.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/datafabricaddress_test.abc"
 }
