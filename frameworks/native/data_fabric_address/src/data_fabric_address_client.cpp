@@ -142,12 +142,12 @@ bool DataFabricAddressClient::CreateProxy(const sptr<IRemoteObject>& remote)
         return false;
     }
 
-    proxy_ = new (std::nothrow) DataFabricAddressProxy(service);
-    if (proxy_ == nullptr) {
+    auto *proxy = new (std::nothrow) DataFabricAddressProxy(service);
+    if (proxy == nullptr) {
         LOG_ERROR("Get data fabric address service proxy failed.");
         return false;
     }
-
+    proxy_ = proxy;
     auto remoteObject = proxy_->AsObject();
     if (remoteObject == nullptr) {
         LOG_ERROR("Get data fabric address remote object failed.");

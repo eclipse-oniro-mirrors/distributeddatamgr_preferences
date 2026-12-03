@@ -23,12 +23,32 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <new>
 #include <string>
 #include <vector>
 
 using namespace testing::ext;
 using namespace OHOS;
 using namespace OHOS::NativePreferences;
+
+namespace {
+bool g_failProxyAllocation = false;
+}
+
+// The proxy allocation uses new (std::nothrow). Replace the global nothrow allocation function so a
+// unit test can force the allocation failure branch deterministically.
+void *operator new(std::size_t size, const std::nothrow_t &) noexcept
+{
+    if (g_failProxyAllocation && size == sizeof(OHOS::NativePreferences::DataFabricAddressProxy)) {
+        return nullptr;
+    }
+    return ::operator new(size);
+}
+
+void operator delete(void *ptr, const std::nothrow_t &) noexcept
+{
+    ::operator delete(ptr);
+}
 
 namespace {
 using ::testing::_;
@@ -1180,5 +1200,25 @@ HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_047, Tes
     EXPECT_TRUE(client.Connect(false));
     EXPECT_TRUE(client.proxy_ != nullptr);
     EXPECT_FALSE(featureRemote_->removedDeathRecipient_);
+}
+
+/**
+ * @tc.name: NativeDataFabricAddressClientTest_048
+ * @tc.desc: testcase of ConnectProxy when the nothrow proxy allocation returns null
+ * @tc.type: FUNC
+ * @tc.author: agent
+ */
+HWTEST_F(DataFabricAddressClientTest, NativeDataFabricAddressClientTest_048, TestSize.Level0)
+{
+    sptr<MockRemoteObject> remote = new MockRemoteObject();
+    ExpectSuccessConnect(remote);
+    auto& client = DataFabricAddressClient::GetInstance();
+
+    g_failProxyAllocation = true;
+    const bool result = client.ConnectProxy();
+    g_failProxyAllocation = false;
+
+    EXPECT_FALSE(result);
+    EXPECT_TRUE(client.proxy_ == nullptr);
 }
 } // namespace
