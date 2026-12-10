@@ -44,7 +44,7 @@ if (is_ohos) {
 
   ohos_shared_library("preferences") {
     branch_protector_ret = "pac_ret"
-    branch_protector_ret = "bti"
+    branch_protector_frt = "bti"
     sanitize = {
       boundary_sanitize = true
       ubsan = true
@@ -110,7 +110,7 @@ if (is_ohos) {
     ]
     include_dirs += base_include
     branch_protector_ret = "pac_ret"
-    branch_protector_ret = "bti"
+    branch_protector_frt = "bti"
     sanitize = {
       cfi = true
       cfi_cross_dso = true
@@ -175,7 +175,7 @@ if (is_ohos) {
 
     defines = [ "ANDROID_PLATFORM" ]
     branch_protector_ret = "pac_ret"
-    branch_protector_ret = "bti"
+    branch_protector_frt = "bti"
     sanitize = {
       cfi = true
       cfi_cross_dso = true
@@ -231,7 +231,7 @@ if (is_ohos) {
 
     defines = [ "IOS_PLATFORM" ]
     branch_protector_ret = "pac_ret"
-    branch_protector_ret = "bti"
+    branch_protector_frt = "bti"
     sanitize = {
       cfi = true
       cfi_cross_dso = true
@@ -269,7 +269,7 @@ if (is_ohos) {
       "-Werror=vla",
     ]
     branch_protector_ret = "pac_ret"
-    branch_protector_ret = "bti"
+    branch_protector_frt = "bti"
     sanitize = {
       cfi = true
       cfi_cross_dso = true
