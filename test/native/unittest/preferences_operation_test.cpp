@@ -19,6 +19,8 @@
 
 #include <cctype>
 #include <cstdint>
+#include <cstdio>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -901,6 +903,24 @@ HWTEST_F(PreferencesOperationTest, PreferencesOperationTest_038, TestSize.Level0
     std::vector<std::string> keys = { TEST_STRING_KEY };
     prefInstance->RegisterDataObserver(observer, keys);
     prefInstance->PutString(TEST_STRING_KEY, "data_observer_test");
+    prefInstance->FlushSync();
+    EXPECT_EQ(static_cast<TestObserverCounter *>(observer.get())->changeCount, 1);
+}
+
+/**
+ * @tc.name: PreferencesOperationTest_039
+ * @tc.desc: test registering same observer with different keys supplements key subscription
+ * @tc.type: FUNC
+ */
+HWTEST_F(PreferencesOperationTest, PreferencesOperationTest_039, TestSize.Level0)
+{
+    std::shared_ptr<PreferencesObserver> observer = std::make_shared<TestObserverCounter>();
+    std::vector<std::string> keys1 = { TEST_INT_KEY };
+    std::vector<std::string> keys2 = { TEST_STRING_KEY };
+    prefInstance->RegisterDataObserver(observer, keys1);
+    prefInstance->RegisterDataObserver(observer, keys2);
+    prefInstance->PutInt(TEST_INT_KEY, 100);
+    prefInstance->PutString(TEST_STRING_KEY, "supplement_keys_test");
     prefInstance->FlushSync();
     EXPECT_EQ(static_cast<TestObserverCounter *>(observer.get())->changeCount, 1);
 }
