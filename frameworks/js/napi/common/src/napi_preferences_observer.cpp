@@ -14,6 +14,9 @@
  */
 #include "napi_preferences_observer.h"
 
+#include <algorithm>
+#include <cctype>
+
 #include "js_common_utils.h"
 #include "js_sendable_utils.h"
 
@@ -40,12 +43,21 @@ void JSPreferencesObserver::OnChange(const std::map<std::string, PreferencesValu
     AsyncCall([records](napi_env env, bool sendable, int &argc, napi_value *argv) {
         napi_value result;
         std::vector<napi_property_descriptor> descriptors;
+        bool containsPureDigits = false;
         for (const auto &[key, value] : records) {
+            if (!containsPureDigits && std::all_of(key.begin(), key.end(), ::isdigit)) {
+                containsPureDigits = true;
+            }
             descriptors.push_back(napi_property_descriptor(
                 DECLARE_NAPI_DEFAULT_PROPERTY(key.c_str(), Utils::ConvertToSendable(env, value.value_))));
         }
-        sendable ? napi_create_sendable_object_with_properties(env, descriptors.size(), descriptors.data(), &result)
-                 : napi_create_object_with_properties(env, &result, descriptors.size(), descriptors.data());
+        if (containsPureDigits) {
+            napi_create_object(env, &result);
+            napi_define_properties(env, result, descriptors.size(), descriptors.data());
+        } else {
+            sendable ? napi_create_sendable_object_with_properties(env, descriptors.size(), descriptors.data(), &result)
+                     : napi_create_object_with_properties(env, &result, descriptors.size(), descriptors.data());
+        }
         argc = 1;
         argv[0] = result;
     });

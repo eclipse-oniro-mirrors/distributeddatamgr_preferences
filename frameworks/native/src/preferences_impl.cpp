@@ -337,6 +337,8 @@ int PreferencesImpl::WriteToDiskFile(std::shared_ptr<PreferencesImpl> pref)
         }
     }
     if (!PreferencesXmlUtils::WriteSettingXml(pref->options_.filePath, pref->options_.bundleName, *writeToDiskMap)) {
+        std::lock_guard<decltype(pref->cacheMutex_)> lock(pref->cacheMutex_);
+        pref->modifiedKeys_.insert(keysModified->begin(), keysModified->end());
         return E_ERROR;
     }
     if (pref->isNeverUnlock_) {
@@ -386,7 +388,10 @@ int PreferencesImpl::FlushSync()
             return E_ERROR;
         }
         if (!PreLoad()) {
-            return E_OK;
+            std::lock_guard<std::mutex> lock(mutex_);
+            uint64_t value = 0;
+            queue_->PopNotWait(value);
+            return E_ERROR;
         }
         uint64_t value = 0;
         std::lock_guard<std::mutex> lock(mutex_);

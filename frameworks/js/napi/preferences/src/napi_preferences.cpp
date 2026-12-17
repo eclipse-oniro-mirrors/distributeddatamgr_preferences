@@ -631,15 +631,24 @@ int PreferencesProxy::RegisteredDataObserver(const std::vector<std::string> &key
         LOG_ERROR("The dataChange observer subscribed failed.");
         return E_INNER_ERROR;
     }
-    if (!HasRegisteredObserver(callback, RegisterMode::DATA_CHANGE)) {
-        auto observer = std::make_shared<JSPreferencesObserver>(uvQueue_, callback);
-        int errCode = instance->RegisterDataObserver(observer, keys);
-        if (errCode != E_OK) {
-            LOG_ERROR("Registered dataObserver failed:%{public}d", errCode);
-            return errCode;
+    for (auto &observer : observers) {
+        if (JSUtils::Equals(env_, callback, observer->GetCallback())) {
+            int errCode = instance->RegisterDataObserver(observer, keys);
+            if (errCode != E_OK) {
+                LOG_ERROR("Registered dataObserver failed:%{public}d", errCode);
+                return errCode;
+            }
+            LOG_DEBUG("The dataChange observer subscribed success.");
+            return E_OK;
         }
-        observers.push_back(observer);
     }
+    auto observer = std::make_shared<JSPreferencesObserver>(uvQueue_, callback);
+    int errCode = instance->RegisterDataObserver(observer, keys);
+    if (errCode != E_OK) {
+        LOG_ERROR("Registered dataObserver failed:%{public}d", errCode);
+        return errCode;
+    }
+    observers.push_back(observer);
     LOG_DEBUG("The dataChange observer subscribed success.");
     return E_OK;
 }

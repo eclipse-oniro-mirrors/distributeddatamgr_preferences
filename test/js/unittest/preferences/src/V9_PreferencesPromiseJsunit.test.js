@@ -948,6 +948,71 @@ describe('V9_PreferencesPromiseJsunit', async function () {
         }
     })
 
+    // Test registering same callback with different keys supplements the key subscription
+    it('testPreferencesDataChangeSupplementKeys001', 0, async function (done) {
+        console.log("testPreferencesDataChangeSupplementKeys001 begin.")
+        await mPreference.clear();
+        try {
+            let key1Triggered = false;
+            let key2Triggered = false;
+            var observer = function (data) {
+                console.log("dataChange observer received: " + JSON.stringify(data));
+                if (data.hasOwnProperty('supplementKey1')) {
+                    key1Triggered = true;
+                }
+                if (data.hasOwnProperty('supplementKey2')) {
+                    key2Triggered = true;
+                }
+            }
+            mPreference.on('dataChange', ['supplementKey1'], observer);
+            mPreference.on('dataChange', ['supplementKey2'], observer);
+            await mPreference.put("supplementKey1", "value1");
+            await mPreference.put("supplementKey2", "value2");
+            await mPreference.flush();
+            await new Promise(resolve => setTimeout(resolve, 100));
+            expect(key1Triggered).assertTrue();
+            expect(key2Triggered).assertTrue();
+        } catch (err) {
+            console.log("trycatch err =" + err + ", code =" + err.code + ", message =" + err.message)
+            expect().assertFail();
+        } finally {
+            mPreference.off('dataChange', ['supplementKey1'], observer);
+            mPreference.off('dataChange', ['supplementKey2'], observer);
+            done();
+        }
+    })
+
+    // Test registering same callback with different keys does not create duplicate observer
+    it('testPreferencesDataChangeSupplementKeys002', 0, async function (done) {
+        console.log("testPreferencesDataChangeSupplementKeys002 begin.")
+        await mPreference.clear();
+        try {
+            let callCount = 0;
+            var observer = function (data) {
+                console.log("dataChange observer received: " + JSON.stringify(data));
+                callCount++;
+            }
+            mPreference.on('dataChange', ['dupKey1'], observer);
+            mPreference.on('dataChange', ['dupKey2'], observer);
+            await mPreference.put("dupKey1", "value1");
+            await mPreference.flush();
+            await new Promise(resolve => setTimeout(resolve, 100));
+            expect(callCount).assertEqual(1);
+            callCount = 0;
+            await mPreference.put("dupKey2", "value2");
+            await mPreference.flush();
+            await new Promise(resolve => setTimeout(resolve, 100));
+            expect(callCount).assertEqual(1);
+        } catch (err) {
+            console.log("trycatch err =" + err + ", code =" + err.code + ", message =" + err.message)
+            expect().assertFail();
+        } finally {
+            mPreference.off('dataChange', ['dupKey1'], observer);
+            mPreference.off('dataChange', ['dupKey2'], observer);
+            done();
+        }
+    })
+
     // Test 'multiProcessChange' observer can be registered
     it('testPreferencesMultiProcessChangeObserver001', 0, async function (done) {
         console.log("testPreferencesMultiProcessChangeObserver001 begin.")
