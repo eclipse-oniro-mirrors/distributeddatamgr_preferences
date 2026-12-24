@@ -227,11 +227,12 @@ napi_value PreferencesProxy::GetValue(napi_env env, napi_callback_info info)
         if (instance == nullptr) {
             return E_INNER_ERROR;
         }
+        context->hasKey = instance->HasKey(context->key);
         context->defValue = instance->Get(context->key, context->defValue);
         return OK;
     };
     auto output = [context](napi_env env, napi_value &result) {
-        if (context->defValue.IsLong()) {
+        if (!context->hasKey) {
             LOG_DEBUG("GetValue get default value.");
             napi_get_reference_value(env, context->inputValueRef, &result);
         } else {
