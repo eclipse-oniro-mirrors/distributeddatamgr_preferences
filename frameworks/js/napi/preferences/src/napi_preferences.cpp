@@ -249,11 +249,12 @@ napi_value PreferencesProxy::GetValue(napi_env env, napi_callback_info info)
             LOG_ERROR("Failed to get instance when GetValue, The instance is nullptr.");
             return E_INNER_ERROR;
         }
+        context->hasKey = instance->HasKey(context->key);
         context->defValue = instance->Get(context->key, context->defValue);
         return OK;
     };
     auto output = [context](napi_env env, napi_value &result) {
-        if (context->defValue.IsLong()) {
+        if (!context->hasKey) {
             napi_get_reference_value(env, context->inputValueRef, &result);
         } else {
             result = JSUtils::Convert2JSValue(env, context->defValue.value_);
